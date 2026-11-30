@@ -1,25 +1,31 @@
 "use client";
 import Link from "next/link";
-import { LayoutDashboard, User, ShoppingCart, ClipboardList } from "lucide-react";
+import {
+  LayoutDashboard,
+  User,
+  ShoppingCart,
+  ClipboardList,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { LanguageProvider, useLanguage } from "@/app/context/LanguageContext";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function DashboardContent({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const [userInitials, setUserInitials] = useState("EM");
   const [loading, setLoading] = useState(true);
 
   const navigation = [
-    { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { name: "My Orders", href: "/dashboard/orders", icon: ShoppingCart },
-    { name: "Tasks", href: "/dashboard/tasks", icon: ClipboardList },
-    { name: "Profile", href: "/dashboard/profile", icon: User },
-  ];
+    { nameKey: "overview", href: "/dashboard", icon: LayoutDashboard },
+    { nameKey: "myOrders", href: "/dashboard/orders", icon: ShoppingCart },
+    { nameKey: "tasks", href: "/dashboard/tasks", icon: ClipboardList },
+    { nameKey: "profile", href: "/dashboard/profile", icon: User },
+    { nameKey: "settings", href: "/dashboard/settings", icon: SettingsIcon },
+  
+  ] as const;
 
   useEffect(() => {
     async function fetchUserProfile() {
@@ -54,13 +60,12 @@ export default function DashboardLayout({
       <aside className="w-64 bg-[hsl(var(--background))] shadow-xl flex flex-col rounded-r-3xl m-2 border border-[hsl(var(--border))]">
         <div className="flex flex-col items-center p-8 border-b border-[hsl(var(--border))]">
           <div className="w-16 h-16 rounded-full bg-[hsl(var(--status-success-bg))] flex items-center justify-center mb-3 shadow-md">
-            {/* User avatar placeholder */}
             <span className="text-2xl font-bold text-[hsl(var(--status-success-text))]">
               {userInitials}
             </span>
           </div>
           <h1 className="text-xl font-bold text-[hsl(var(--text-primary))]">
-            My Account
+            {t("myAccount")}
           </h1>
         </div>
         <nav className="flex-1 mt-8 space-y-2 px-4">
@@ -68,7 +73,7 @@ export default function DashboardLayout({
             const isActive = pathname === item.href;
             return (
               <Link
-                key={item.name}
+                key={item.nameKey}
                 href={item.href}
                 className={`flex items-center gap-3 px-5 py-3 rounded-xl font-medium transition-all duration-200 group border border-transparent bg-transparent
                 ${isActive ? "bg-[hsl(var(--status-success-bg))] text-[hsl(var(--status-success-text))] border-[hsl(var(--border))] shadow-md" : "text-[hsl(var(--text-secondary))] hover:bg-[hsl(var(--surface-hover))] hover:text-[hsl(var(--status-success-text))] hover:border-[hsl(var(--border))] hover:shadow-sm"}
@@ -77,7 +82,7 @@ export default function DashboardLayout({
                 <item.icon
                   className={`w-5 h-5 ${isActive ? "text-[hsl(var(--status-success-text))]" : "text-[hsl(var(--text-muted))] group-hover:text-[hsl(var(--status-success-text))]"}`}
                 />
-                <span>{item.name}</span>
+                <span>{t(item.nameKey)}</span>
               </Link>
             );
           })}
@@ -91,5 +96,17 @@ export default function DashboardLayout({
         <div className="p-8">{children}</div>
       </main>
     </div>
+  );
+}
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <LanguageProvider>
+      <DashboardContent>{children}</DashboardContent>
+    </LanguageProvider>
   );
 }
