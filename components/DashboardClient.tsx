@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { useLanguage } from "@/app/context/LanguageContext";
 
 interface DashboardClientProps {
   userName: string;
@@ -28,6 +29,7 @@ export default function DashboardClient({
   paymentMap,
   orderItemsMap,
 }: DashboardClientProps) {
+  const { t, language } = useLanguage();
   const [mounted, setMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -49,7 +51,7 @@ export default function DashboardClient({
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <LoadingSpinner size="lg" />
-          <p className="mt-4 text-text-secondary">Loading your dashboard...</p>
+          <p className="mt-4 text-text-secondary">{t("loadingDashboard")}</p>
         </div>
       </div>
     );
@@ -79,11 +81,9 @@ export default function DashboardClient({
         {/* Welcome Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-primary">
-            Welcome back, {userName}!
+            {t("welcomeBack", { name: userName })}
           </h1>
-          <p className="text-text-secondary mt-2">
-            Here's your biking journey overview
-          </p>
+          <p className="text-text-secondary mt-2">{t("overviewSubtitle")}</p>
         </div>
 
         {/* Overview Cards */}
@@ -93,7 +93,7 @@ export default function DashboardClient({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-text-secondary">
-                  My Orders
+                  {t("myOrders")}
                 </p>
                 <p className="text-3xl font-bold text-text-primary">
                   {totalOrders}
@@ -110,7 +110,7 @@ export default function DashboardClient({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-text-secondary">
-                  Active Rentals
+                  {t("activeRentals")}
                 </p>
                 <p className="text-3xl font-bold text-text-primary">
                   {activeRentals}
@@ -127,7 +127,7 @@ export default function DashboardClient({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-text-secondary">
-                  Reward Points
+                  {t("rewardPoints")}
                 </p>
                 <p className="text-3xl font-bold text-text-primary">
                   {rewardPoints}
@@ -146,7 +146,7 @@ export default function DashboardClient({
             <div className="p-6 border-b border-border">
               <h2 className="text-xl font-semibold text-text-primary flex items-center">
                 <ShoppingCart className="h-5 w-5 mr-2 text-status-success-text" />
-                Current Rentals
+                {t("currentRentals")}
               </h2>
             </div>
             <div className="p-6">
@@ -176,19 +176,20 @@ export default function DashboardClient({
                         >
                           <div>
                             <p className="font-medium text-text-primary">
-                              {rentalItems.length} bike
-                              {rentalItems.length > 1 ? "s" : ""} rented
+                              {rentalItems.length === 1
+                                ? t("bikeRentedOne", { count: rentalItems.length })
+                                : t("bikeRentedOther", { count: rentalItems.length })}
                             </p>
                             <p className="text-sm text-text-secondary">
-                              Order #{String(order.order_id).slice(-8)}
+                              {t("orderNumber", { id: String(order.order_id).slice(-8) })}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="text-sm text-text-secondary">
-                              Due date
+                              {t("dueDate")}
                             </p>
                             <p className="font-medium text-text-primary">
-                              {new Date(order.order_date).toLocaleDateString()}
+                              {new Date(order.order_date).toLocaleDateString(language)}
                             </p>
                           </div>
                         </div>
@@ -198,18 +199,18 @@ export default function DashboardClient({
                     href="/rentals"
                     className="inline-flex items-center text-text-link hover:text-text-link-hover font-medium"
                   >
-                    View all rentals →
+                    {t("viewAllRentals")}
                   </Link>
                 </div>
               ) : (
                 <div className="text-center py-8">
                   <ShoppingCart className="h-12 w-12 text-text-muted mx-auto mb-4" />
-                  <p className="text-text-secondary">No active rentals</p>
+                  <p className="text-text-secondary">{t("noActiveRentals")}</p>
                   <Link
                     href="/"
                     className="inline-flex items-center mt-4 px-4 py-2 bg-btn-primary text-btn-primary-text rounded-lg hover:bg-btn-primary-hover"
                   >
-                    Browse Bikes
+                    {t("browseBikes")}
                   </Link>
                 </div>
               )}
@@ -221,7 +222,7 @@ export default function DashboardClient({
             <div className="p-6 border-b border-border">
               <h2 className="text-xl font-semibold text-text-primary flex items-center">
                 <Package className="h-5 w-5 mr-2 text-status-info-text" />
-                Order History
+                {t("orderHistory")}
               </h2>
             </div>
             <div className="p-6">
@@ -238,11 +239,12 @@ export default function DashboardClient({
                       >
                         <div>
                           <p className="font-medium text-text-primary">
-                            Order #{String(order.order_id).slice(-8)}
+                            {t("orderNumber", { id: String(order.order_id).slice(-8) })}
                           </p>
                           <p className="text-sm text-text-secondary">
-                            {orderItems.length} item
-                            {orderItems.length > 1 ? "s" : ""}
+                            {orderItems.length === 1
+                              ? t("itemOne", { count: orderItems.length })
+                              : t("itemOther", { count: orderItems.length })}
                           </p>
                         </div>
                         <div className="text-right">
@@ -252,7 +254,7 @@ export default function DashboardClient({
                           <p
                             className={`text-sm ${order.is_complete ? "text-status-success-text" : "text-status-warning-text"}`}
                           >
-                            {order.is_complete ? "Completed" : "Processing"}
+                            {order.is_complete ? t("completed") : t("processing")}
                           </p>
                         </div>
                       </div>
@@ -262,18 +264,18 @@ export default function DashboardClient({
                     href="/dashboard/orders"
                     className="inline-flex items-center text-text-link hover:text-text-link-hover font-medium"
                   >
-                    View all orders →
+                    {t("viewAllOrders")}
                   </Link>
                 </div>
               ) : (
                 <div className="text-center py-8">
                   <Package className="h-12 w-12 text-text-muted mx-auto mb-4" />
-                  <p className="text-text-secondary">No orders yet</p>
+                  <p className="text-text-secondary">{t("noOrdersYet")}</p>
                   <Link
                     href="/"
                     className="inline-flex items-center mt-4 px-4 py-2 bg-btn-primary text-btn-primary-text rounded-lg hover:bg-btn-primary-hover"
                   >
-                    Start Shopping
+                    {t("startShopping")}
                   </Link>
                 </div>
               )}
@@ -288,18 +290,18 @@ export default function DashboardClient({
             <div className="p-6 border-b border-border">
               <h2 className="text-xl font-semibold text-text-primary flex items-center">
                 <Heart className="h-5 w-5 mr-2 text-status-error-text" />
-                Wishlist
+                {t("wishlist")}
               </h2>
             </div>
             <div className="p-6">
               <div className="text-center py-8">
                 <Heart className="h-12 w-12 text-text-muted mx-auto mb-4" />
-                <p className="text-text-secondary mb-4">No saved bikes yet</p>
+                <p className="text-text-secondary mb-4">{t("noSavedBikes")}</p>
                 <Link
                   href="/dashboard/wishlist"
                   className="inline-flex items-center text-text-link hover:text-text-link-hover font-medium"
                 >
-                  Browse bikes to add to wishlist →
+                  {t("browseToWishlist")}
                 </Link>
               </div>
             </div>
@@ -310,34 +312,32 @@ export default function DashboardClient({
             <div className="p-6 border-b border-border">
               <h2 className="text-xl font-semibold text-text-primary flex items-center">
                 <MessageCircle className="h-5 w-5 mr-2 text-status-info-text" />
-                Contact Support
+                {t("contactSupport")}
               </h2>
             </div>
             <div className="p-6">
-              <p className="text-text-secondary mb-4">
-                Need help? Our support team is here to assist you.
-              </p>
+              <p className="text-text-secondary mb-4">{t("supportText")}</p>
               <div className="space-y-3">
                 <Link
                   href="/support"
                   className="flex items-center text-text-link hover:text-text-link-hover"
                 >
                   <MessageCircle className="h-4 w-4 mr-2" />
-                  Live Chat
+                  {t("liveChat")}
                 </Link>
                 <Link
                   href="mailto:support@electrium.com"
                   className="flex items-center text-text-link hover:text-text-link-hover"
                 >
                   <Mail className="h-4 w-4 mr-2" />
-                  Email Support
+                  {t("emailSupport")}
                 </Link>
                 <Link
                   href="/faq"
                   className="flex items-center text-text-link hover:text-text-link-hover"
                 >
                   <HelpCircle className="h-4 w-4 mr-2" />
-                  FAQ
+                  {t("faq")}
                 </Link>
               </div>
             </div>
