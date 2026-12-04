@@ -232,7 +232,7 @@ export default function ProductPage() {
                   </h1>
                   <p className="text-3xl font-bold text-status-success">
                     {isRentalMode
-                      ? `CA $${bike.rental_rate?.toFixed(2) || "0.00"} per hour`
+                      ? `CA $${bike.rental_rate?.toFixed(2) || "0.00"} per day`
                       : `CA $${bike.sell_price?.toFixed(2) || "0.00"}`}
                   </p>
                 </div>
