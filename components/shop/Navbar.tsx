@@ -9,6 +9,7 @@ import { signOutAction } from "@/app/action/auth";
 import { toast } from "sonner";
 import { User } from "@supabase/supabase-js";
 import { CheckoutBike } from "@/utils/getBike";
+import { itemSubtotal } from "@/app/lib/cart";
 
 export default function Navbar() {
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -103,8 +104,7 @@ export default function Navbar() {
 
   const cartTotal = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const cartSubtotal = cartItems.reduce(
-    (sum, item) =>
-      sum + (item.orderType === "rent" ? 0 : item.sell_price * item.quantity),
+    (sum, item) => sum + itemSubtotal(item),
     0
   );
 
@@ -184,7 +184,7 @@ export default function Navbar() {
                             </p>
                             <p className="text-xs text-[hsl(var(--text-secondary))]">
                               {item.orderType === "rent"
-                                ? `CA $${item.rental_rate}/hour x ${item.quantity}`
+                                ? `CA $${item.rental_rate}/day x ${item.quantity}`
                                 : `CA $${item.sell_price} x ${item.quantity}`}
                             </p>
                           </div>
