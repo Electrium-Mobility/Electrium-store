@@ -49,7 +49,9 @@ export async function POST(req: NextRequest) {
           ${order.items
             .map(
               (item: any) =>
-                `<li>${item.name} x ${item.quantity} - $${item.sell_price}</li>`
+                item.orderType === "rent"
+                  ? `<li>${item.name} x ${item.quantity} - $${item.rental_rate}/day, ${item.rentalStart} to ${item.rentalEnd}</li>`
+                  : `<li>${item.name} x ${item.quantity} - $${item.sell_price}</li>`
             )
             .join("")}
         </ul>

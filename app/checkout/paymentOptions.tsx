@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { LoadingButton } from "@/components/ui/LoadingSpinner";
+import { CheckoutBike } from "@/utils/getBike";
 
 import {
   Elements,
@@ -29,6 +30,11 @@ interface PaymentOptionsProps {
   onPaymentSuccess: (details: any) => void;
   onPaymentError: (error: string) => void;
   email: string;
+}
+
+interface PaymentOptionsWithCartProps extends PaymentOptionsProps {
+  cart: CheckoutBike[];
+  donation: number;
 }
 
 function CheckoutForm({
@@ -111,29 +117,31 @@ export function PaymentOptions({
   onPaymentSuccess,
   onPaymentError,
   email,
-}: PaymentOptionsProps) {
+  cart,
+  donation,
+}: PaymentOptionsWithCartProps) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"stripe" | "paypal">(
     "stripe"
   );
 
   useEffect(() => {
-    // Create PaymentIntent as soon as the page loads
-    console.log("Creating payment intent for amount:", total);
-
+    // Create PaymentIntent as soon as the page loads.
+    // Send what's in the cart; the server works out the price.
     fetch("/api/stripe/create-payment-intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: total }),
+      body: JSON.stringify({ cart, donation }),
     })
-      .then((res) => {
-        console.log("Payment intent response status:", res.status);
-        return res.json();
-      })
+      .then((res) => res.json())
       .then((data) => {
-        console.log("Payment intent response:", data);
         if (data.error) {
           throw new Error(data.error);
+        }
+        if (Math.round(data.total * 100) !== Math.round(total * 100)) {
+          throw new Error(
+            "Your cart total has changed. Please refresh the page."
+          );
         }
         setClientSecret(data.clientSecret);
       })
