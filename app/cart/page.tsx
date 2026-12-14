@@ -61,6 +61,17 @@ function Product({
               {formatDate(bike.rentalStart)} – {formatDate(bike.rentalEnd)}
             </p>
           )}
+          {isRental && bike.rentalQuote && bike.rentalQuote.discount > 0 && (
+            <p className="text-xs text-status-success-text">
+              {Math.round(bike.rentalQuote.discountRate * 100)}% long rental discount
+            </p>
+          )}
+          {isRental && bike.rentalQuote && bike.rentalQuote.surcharge > 0 && (
+            <p className="text-xs text-status-warning-text">
+              High demand on {bike.rentalQuote.highDemandDays} day
+              {bike.rentalQuote.highDemandDays > 1 ? "s" : ""} (+20%)
+            </p>
+          )}
         </div>
         {/* Price */}
         <div className="min-w-[100px] text-[hsl(var(--text-primary))] text-center">

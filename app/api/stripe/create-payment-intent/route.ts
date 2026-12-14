@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
       total: priced.total,
+      items: priced.items,
     });
   } catch (error) {
     if (error instanceof CartError) {

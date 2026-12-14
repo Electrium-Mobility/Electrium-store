@@ -1,5 +1,6 @@
 import {createClient} from "@/utils/supabase/server";
 import {cookies} from 'next/headers';
+import type { RentalQuote } from "@/app/lib/pricing";
 
 export interface Bike {
     bike_id: number;
@@ -18,6 +19,7 @@ export interface CheckoutBike extends Bike {
     orderType: string;
     rentalStart?: string;
     rentalEnd?: string;
+    rentalQuote?: RentalQuote;
 }
 
 export async function getOneBike(productId: string) {

@@ -4,6 +4,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { itemSubtotal, SHIPPING_FEE } from "@/app/lib/cart";
 import { addDays, today } from "@/app/lib/dates";
+import { quoteRental, RentalQuote } from "@/app/lib/pricing";
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -18,10 +19,12 @@ export interface PricedItem {
   name: string;
   quantity: number;
   orderType: "rent" | "buy";
-  unitPrice: number;
+  listPrice: number; // daily rate (rent) or sale price (buy) from the database
+  unitPrice: number; // for rentals: average price per bike per day after adjustments
   rentalStart: string | null;
   rentalEnd: string | null;
   subtotal: number;
+  rentalQuote: RentalQuote | null;
 }
 
 export interface PricedCart {
@@ -119,23 +122,31 @@ export async function priceCart(
         );
       }
 
+      // Dynamic price: long-rental discount + high-demand days
+      const availability: Record<string, number> = {};
+      for (const d of days as { day: string; available: number }[]) {
+        availability[d.day] = d.available;
+      }
+      const quote = quoteRental({
+        dailyRate: bike.rental_rate,
+        start,
+        end,
+        quantity,
+        availability,
+        stock: bike.amount_stocked ?? 0,
+      });
+
       items.push({
         bikeId: bike.bike_id,
         name: bike.name,
         quantity,
         orderType: "rent",
-        unitPrice: bike.rental_rate,
+        listPrice: bike.rental_rate,
+        unitPrice: roundMoney(quote.total / (quote.dayCount * quantity)),
         rentalStart: start,
         rentalEnd: end,
-        subtotal: roundMoney(
-          itemSubtotal({
-            orderType: "rent",
-            quantity,
-            rental_rate: bike.rental_rate,
-            rentalStart: start,
-            rentalEnd: end,
-          })
-        ),
+        subtotal: quote.total,
+        rentalQuote: quote,
       });
     } else if (raw.orderType === "buy") {
       if (bike.sell_price == null) {
@@ -152,9 +163,11 @@ export async function priceCart(
         name: bike.name,
         quantity,
         orderType: "buy",
+        listPrice: bike.sell_price,
         unitPrice: bike.sell_price,
         rentalStart: null,
         rentalEnd: null,
+        rentalQuote: null,
         subtotal: roundMoney(
           itemSubtotal({ orderType: "buy", quantity, sell_price: bike.sell_price })
         ),

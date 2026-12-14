@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getBikeAvailability } from "@/utils/getBikeAvailability";
 import { addDays, parseDateString, toDateString, today } from "@/app/lib/dates";
+import { isHighDemand } from "@/app/lib/pricing";
 
 const WINDOW_DAYS = 90;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -11,15 +12,18 @@ export interface RentalSelection {
     start: string | null;
     end: string | null;
     maxQuantity: number;
+    availability: Record<string, number>; // bikes left per day in the chosen range
 }
 
 interface AvailabilityCalendarProps {
     bikeId: number;
+    stock: number;
     onChange: (selection: RentalSelection) => void;
 }
 
 export default function AvailabilityCalendar({
     bikeId,
+    stock,
     onChange,
 }: AvailabilityCalendarProps) {
     const firstDay = today();
@@ -74,6 +78,14 @@ export default function AvailabilityCalendar({
         return min == Infinity ? 0 : min;
     };
 
+    const rangeAvailability = (from: string, to: string) => {
+        const result: Record<string, number> = {};
+        for (let d = from; d <= to; d = addDays(d, 1)) {
+            result[d] = availability[d] ?? 0;
+        }
+        return result;
+    };
+
     const handleDayClick = (day: string) => {
         if(!isSelectable(day)) return;
 
@@ -81,13 +93,18 @@ export default function AvailabilityCalendar({
     if(!start || end || day < start || !rangeIsFree(start, day)) {
         setStart(day);
         setEnd(null);
-        onChange({ start: day, end: null, maxQuantity: 0});
+        onChange({ start: day, end: null, maxQuantity: 0, availability: {} });
         return;
     }
 
     //finish the selection
     setEnd(day);
-    onChange({start, end: day, maxQuantity: minAvailable(start, day)});
+    onChange({
+        start,
+        end: day,
+        maxQuantity: minAvailable(start, day),
+        availability: rangeAvailability(start, day),
+    });
 };
 
     //month grid
@@ -120,6 +137,8 @@ export default function AvailabilityCalendar({
             cls += "bg-btn-primary text-btn-primary-text font-semibold";
         } else if (inRange) {
             cls += "bg-status-success-bg text-text-primary";
+        } else if (selectable && isHighDemand(availability[day] ?? 0, stock)) {
+            cls += "text-status-warning-text font-semibold hover:bg-surface-hover";
         } else if (selectable) {
             cls += "text-text-primary hover:bg-surface-hover";
         } else if(outsideWindow) {
@@ -133,6 +152,7 @@ export default function AvailabilityCalendar({
             key={day}
             type="button"
             disabled={!selectable}
+            title={selectable ? `${availability[day]} left` : undefined}
             onClick={() => handleDayClick(day)}
             className={cls}
             >
@@ -180,10 +200,14 @@ export default function AvailabilityCalendar({
                 <div className="grid grid-cols-7 gap-1">{cells}</div>
             )}
 
-            <div className="flex gap-4 mt-3 text-xs text-text-muted">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-text-muted">
                 <span className="flex items-center gap-1" >
                     <span className="w-3 h-3 rounded bg-btn-primary inline-block" />
                     Selected
+                </span>
+                <span className="flex items-center gap-1">
+                    <span className="font-semibold text-status-warning-text">12</span>
+                    High demand +20%
                 </span>
                 <span className="flex items-center gap-1">
                     <span className="line-through text-status-error-text">12</span>

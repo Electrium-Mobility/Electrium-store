@@ -1,11 +1,12 @@
 "use client";
 import Image from "next/image";
 import PayPalLogo from "@/public/img/PayPal.svg";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { LoadingButton } from "@/components/ui/LoadingSpinner";
 import { CheckoutBike } from "@/utils/getBike";
+import type { PricedItem } from "@/app/lib/serverCart";
 
 import {
   Elements,
@@ -35,6 +36,8 @@ interface PaymentOptionsProps {
 interface PaymentOptionsWithCartProps extends PaymentOptionsProps {
   cart: CheckoutBike[];
   donation: number;
+  // Called when the server's prices differ from the ones in the cart
+  onPricesChanged?: (items: PricedItem[]) => void;
 }
 
 function CheckoutForm({
@@ -119,13 +122,20 @@ export function PaymentOptions({
   email,
   cart,
   donation,
+  onPricesChanged,
 }: PaymentOptionsWithCartProps) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"stripe" | "paypal">(
     "stripe"
   );
 
+  // Only update the cart from the server's prices once, so a bug can't loop
+  const pricesSynced = useRef(false);
+
   useEffect(() => {
+    // Ignore the answer if the total changed again while waiting for it
+    let cancelled = false;
+
     // Create PaymentIntent as soon as the page loads.
     // Send what's in the cart; the server works out the price.
     fetch("/api/stripe/create-payment-intent", {
@@ -135,10 +145,19 @@ export function PaymentOptions({
     })
       .then((res) => res.json())
       .then((data) => {
+        if (cancelled) return;
         if (data.error) {
           throw new Error(data.error);
         }
         if (Math.round(data.total * 100) !== Math.round(total * 100)) {
+          // Prices changed since the item was added (e.g. a day became high
+          // demand). Update the cart to the server's prices once; the new
+          // total then creates a new PaymentIntent.
+          if (onPricesChanged && !pricesSynced.current) {
+            pricesSynced.current = true;
+            onPricesChanged(data.items);
+            return;
+          }
           throw new Error(
             "Your cart total has changed. Please refresh the page."
           );
@@ -146,10 +165,15 @@ export function PaymentOptions({
         setClientSecret(data.clientSecret);
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Payment intent error:", err);
         onPaymentError(`Failed to initialize payment system: ${err.message}`);
       });
-  }, [total, onPaymentError]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [total, onPaymentError, onPricesChanged]);
 
   const appearance = {
     theme: "stripe" as const,

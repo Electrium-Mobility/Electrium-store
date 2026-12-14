@@ -10,12 +10,14 @@ import { redirect } from "next/navigation";
 import useSessionStorage from "@/utils/useSessionStorage";
 import { CheckoutBike } from "@/utils/getBike";
 import { itemSubtotal, SHIPPING_FEE } from "../lib/cart";
+import type { PricedItem } from "@/app/lib/serverCart";
 
 
 
 export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [priceNotice, setPriceNotice] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<any>(null);
   const cartText = useSessionStorage("cart");
   const cart = cartText ? JSON.parse(cartText) : [];
@@ -143,6 +145,37 @@ export default function CheckoutPage() {
     setError(errorMessage);
   }, []);
 
+  // The server priced the cart differently: copy its prices into the cart
+  const handlePricesChanged = useCallback((items: PricedItem[]) => {
+    const current: CheckoutBike[] = JSON.parse(
+      sessionStorage.getItem("cart") || "[]"
+    );
+    const updated = current.map((cartItem) => {
+      const priced = items.find(
+        (i) =>
+          i.bikeId === cartItem.bike_id && i.orderType === cartItem.orderType
+      );
+      if (!priced) return cartItem;
+      return priced.orderType === "rent"
+        ? {
+            ...cartItem,
+            rental_rate: priced.listPrice,
+            rentalQuote: priced.rentalQuote ?? undefined,
+          }
+        : { ...cartItem, sell_price: priced.listPrice };
+    });
+    const text = JSON.stringify(updated);
+    sessionStorage.setItem("cart", text);
+    window.dispatchEvent(
+      new CustomEvent("sessionStorageChange", {
+        detail: { key: "cart", value: text },
+      })
+    );
+    setPriceNotice(
+      "Prices were updated to match current availability. Please check your total before paying."
+    );
+  }, []);
+
   const handleDonationChange = (amount: number) => {
     setDonation(amount);
     setCustomDonation(false);
@@ -176,6 +209,14 @@ export default function CheckoutPage() {
         <h1 className="text-4xl font-bold text-status-success-text mb-2 text-center w-full">
           Checkout
         </h1>
+        {priceNotice && (
+          <div
+            className="bg-status-warning-bg border border-border text-status-warning-text px-4 py-3 rounded relative mb-4"
+            role="status"
+          >
+            <span className="block sm:inline">{priceNotice}</span>
+          </div>
+        )}
         {error && (
           <div
             className="bg-status-error-bg border border-status-error-border text-status-error-text px-4 py-3 rounded relative mb-4"
@@ -240,6 +281,7 @@ export default function CheckoutPage() {
                 total={total}
                 onPaymentSuccess={handlePaymentSuccess}
                 onPaymentError={handlePaymentError}
+                onPricesChanged={handlePricesChanged}
                 email={shippingInfo.email}
                 cart={cart}
                 donation={donation}

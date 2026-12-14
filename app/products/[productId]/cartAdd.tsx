@@ -6,8 +6,9 @@ import { LoadingButton } from "@/components/ui/LoadingSpinner";
 import AvailabilityCalendar, {
   RentalSelection,
 } from "@/components/shop/AvailabilityCalendar";
-import { countDays, formatDate } from "@/app/lib/dates";
+import { formatDate } from "@/app/lib/dates";
 import { itemSubtotal } from "@/app/lib/cart";
+import { LONG_RENTAL_DISCOUNTS, quoteRental } from "@/app/lib/pricing";
 
 function CartNotification({
   setNotifInfo,
@@ -88,6 +89,7 @@ export default function CartAdd({ bike }: { bike: Bike }) {
     start: null,
     end: null,
     maxQuantity: 0,
+    availability: {},
   });
   const [notifInfo, setNotifInfo] = useState<{
     item: CheckoutBike;
@@ -99,8 +101,17 @@ export default function CartAdd({ bike }: { bike: Bike }) {
   const maxAllowed = isRental ? selection.maxQuantity : bike.amount_stocked;
   const canAdd =
     amount > 0 && amount <= maxAllowed && (!isRental || datesChosen);
-  const days = datesChosen ? countDays(selection.start!, selection.end!) : 0;
-  const rentalTotal = (bike.rental_rate ?? 0) * days * amount;
+  // Price shown here is an estimate; the server works out the final price
+  const quote = datesChosen
+    ? quoteRental({
+        dailyRate: bike.rental_rate ?? 0,
+        start: selection.start!,
+        end: selection.end!,
+        quantity: amount,
+        availability: selection.availability,
+        stock: bike.amount_stocked ?? 0,
+      })
+    : null;
 
   function handleSelectionChange(next: RentalSelection) {
     setSelection(next);
@@ -129,6 +140,7 @@ export default function CartAdd({ bike }: { bike: Bike }) {
       if (isRental) {
         newItem.rentalStart = selection.start!;
         newItem.rentalEnd = selection.end!;
+        newItem.rentalQuote = quote ?? undefined;
       }
 
       const existingIndex = currentCart.findIndex(
@@ -169,21 +181,54 @@ export default function CartAdd({ bike }: { bike: Bike }) {
           <p className="font-semibold text-[hsl(var(--text-primary))]">
             Choose your rental dates
           </p>
+          <p className="text-xs text-[hsl(var(--text-muted))]">
+            {[...LONG_RENTAL_DISCOUNTS]
+              .reverse()
+              .map((t) => `${t.minDays}+ days: ${Math.round(t.rate * 100)}% off`)
+              .join(" · ")}
+          </p>
           <AvailabilityCalendar
             bikeId={bike.bike_id}
+            stock={bike.amount_stocked ?? 0}
             onChange={handleSelectionChange}
           />
-          {datesChosen ? (
+          {quote ? (
             <div className="text-sm text-[hsl(var(--text-secondary))] space-y-1">
               <p>
                 {formatDate(selection.start!)} – {formatDate(selection.end!)} ·{" "}
-                {days} day{days > 1 ? "s" : ""}
+                {quote.dayCount} day{quote.dayCount > 1 ? "s" : ""}
               </p>
               <p>Up to {selection.maxQuantity} available for these dates</p>
-              <p className="font-semibold text-[hsl(var(--text-primary))]">
-                CA ${(bike.rental_rate ?? 0).toFixed(2)}/day × {days} day
-                {days > 1 ? "s" : ""} × {amount} = CA ${rentalTotal.toFixed(2)}
-              </p>
+              <div className="border-t border-[hsl(var(--border))] pt-2 space-y-1">
+                <p className="flex justify-between gap-4">
+                  <span>
+                    CA ${(bike.rental_rate ?? 0).toFixed(2)}/day × {quote.dayCount} day
+                    {quote.dayCount > 1 ? "s" : ""} × {amount}
+                  </span>
+                  <span>CA ${quote.baseTotal.toFixed(2)}</span>
+                </p>
+                {quote.surcharge > 0 && (
+                  <p className="flex justify-between gap-4 text-status-warning-text">
+                    <span>
+                      High demand +20% ({quote.highDemandDays} day
+                      {quote.highDemandDays > 1 ? "s" : ""})
+                    </span>
+                    <span>+CA ${quote.surcharge.toFixed(2)}</span>
+                  </p>
+                )}
+                {quote.discount > 0 && (
+                  <p className="flex justify-between gap-4 text-status-success-text">
+                    <span>
+                      Long rental discount ({Math.round(quote.discountRate * 100)}%)
+                    </span>
+                    <span>−CA ${quote.discount.toFixed(2)}</span>
+                  </p>
+                )}
+                <p className="flex justify-between gap-4 font-semibold text-[hsl(var(--text-primary))]">
+                  <span>Total</span>
+                  <span>CA ${quote.total.toFixed(2)}</span>
+                </p>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-[hsl(var(--text-muted))]">
