@@ -6,6 +6,8 @@ import { CheckoutBike } from "@/utils/getBike";
 import useSessionStorage from "@/utils/useSessionStorage";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { formatDate } from "../lib/dates";
+import { itemSubtotal, SHIPPING_FEE } from "../lib/cart";
+
 
 function ProductDisplay({ params }: { params: { bike: CheckoutBike } }) {
   const bike = params.bike;
@@ -58,11 +60,10 @@ export default function Cart({ donation, total }: { donation: number, total: num
   }, []);
 
   const subtotal: number = cart.reduce(
-    (acc: number, cur: CheckoutBike) =>
-      acc + (cur.orderType == "rent" ? 0 : cur.sell_price * cur.quantity),
+    (acc: number, cur: CheckoutBike) => acc + itemSubtotal(cur),
     0
   );
-  const shipping: number = 10;
+  const shipping: number = SHIPPING_FEE;
 
   if (isLoading) {
     return (

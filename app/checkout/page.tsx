@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Navbar from "@/components/shop/Navbar";
 import Footer from "@/components/shop/Footer";
 import ShippingForm from "@/app/checkout/shippingForm";
@@ -9,6 +9,9 @@ import { createClient } from "@/utils/supabase/client";
 import { redirect } from "next/navigation";
 import useSessionStorage from "@/utils/useSessionStorage";
 import { CheckoutBike } from "@/utils/getBike";
+import { itemSubtotal, SHIPPING_FEE } from "../lib/cart";
+
+
 
 export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -20,11 +23,10 @@ export default function CheckoutPage() {
   const [customDonation, setCustomDonation] = useState(false);
 
   const subtotal = cart.reduce(
-    (acc: number, cur: CheckoutBike) =>
-      acc + (cur.orderType === "rent" ? 0 : cur.sell_price * cur.quantity),
+    (acc: number, cur: CheckoutBike) => acc + itemSubtotal(cur),
     0
   );
-  const shipping = 10; // Fixed shipping cost for now
+  const shipping = SHIPPING_FEE; 
   const total = subtotal + shipping + donation;
 
   const [shippingInfo, setShippingInfo] = useState({
@@ -137,9 +139,9 @@ export default function CheckoutPage() {
     }
   };
 
-  const handlePaymentError = (errorMessage: string) => {
+  const handlePaymentError = useCallback((errorMessage: string) => {
     setError(errorMessage);
-  };
+  }, []);
 
   const handleDonationChange = (amount: number) => {
     setDonation(amount);
@@ -239,6 +241,8 @@ export default function CheckoutPage() {
                 onPaymentSuccess={handlePaymentSuccess}
                 onPaymentError={handlePaymentError}
                 email={shippingInfo.email}
+                cart={cart}
+                donation={donation}
               />
             </div>
           </div>

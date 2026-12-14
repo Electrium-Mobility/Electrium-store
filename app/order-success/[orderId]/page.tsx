@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle, Package, Calendar, DollarSign } from "lucide-react";
+import { formatDate } from "@/app/lib/dates";
 
 interface OrderItem {
   bike_id: number;
@@ -10,6 +11,8 @@ interface OrderItem {
   sell_price: number;
   rental_rate: number;
   orderType: string;
+  rental_start?: string | null;
+  rental_end?: string | null;
 }
 
 interface Order {
@@ -158,13 +161,21 @@ export default function OrderSuccessPage({
                       <p className="text-sm text-text-muted">
                         Quantity: {item.quantity} | Type: {item.orderType}
                       </p>
+                      {item.orderType === "rent" &&
+                        item.rental_start &&
+                        item.rental_end && (
+                          <p className="text-sm text-text-muted">
+                            {formatDate(item.rental_start)} –{" "}
+                            {formatDate(item.rental_end)}
+                          </p>
+                        )}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold text-text-primary">
                         $
                         {item.orderType === "rent"
-                          ? item.rental_rate
-                          : item.sell_price}
+                          ? `${Number(item.rental_rate).toFixed(2)}/day`
+                          : Number(item.sell_price).toFixed(2)}
                       </p>
                     </div>
                   </div>
