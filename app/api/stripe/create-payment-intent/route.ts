@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
+import { priceCart, CartError } from "@/app/lib/serverCart";
 
 // Only import Stripe if we're in a runtime environment (not build time)
 let Stripe: any = null;
@@ -22,10 +24,8 @@ async function getStripe() {
 
 export async function POST(request: Request) {
   try {
-    // Get Stripe instance dynamically
     const stripeInstance = await getStripe();
 
-    // Check if Stripe key is configured
     if (!process.env.STRIPE_SECRET_KEY || !stripeInstance) {
       console.error("STRIPE_SECRET_KEY is not configured");
       return NextResponse.json(
@@ -35,35 +35,29 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { amount } = body;
+    const supabase = await createClient();
 
-    console.log("Creating payment intent for amount:", amount);
+    // The browser only says what's in the cart; the price is computed here
+    const priced = await priceCart(supabase, body.cart, body.donation);
 
-    // Create a PaymentIntent with the order amount and currency
     const paymentIntent = await stripeInstance.paymentIntents.create({
-      amount: Math.round(amount * 100), // Convert to cents
+      amount: Math.round(priced.total * 100), // Convert to cents
       currency: "cad",
       automatic_payment_methods: {
         enabled: true,
       },
     });
 
-    console.log("Payment intent created successfully:", paymentIntent.id);
-
     return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
+      total: priced.total,
+      items: priced.items,
     });
   } catch (error) {
-    console.error("Error creating payment intent:", error);
-
-    // More detailed error information
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: `Payment intent creation failed: ${error.message}` },
-        { status: 500 }
-      );
+    if (error instanceof CartError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
-
+    console.error("Error creating payment intent:", error);
     return NextResponse.json(
       { error: "Error creating payment intent" },
       { status: 500 }

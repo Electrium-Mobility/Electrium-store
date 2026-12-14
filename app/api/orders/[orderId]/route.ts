@@ -70,7 +70,9 @@ export async function GET(
         quantity: item.quantity,
         sell_price: item.unit_price,
         rental_rate: item.unit_price,
-        orderType: item.order_type
+        orderType: item.order_type,
+        rental_start: item.rental_start,
+        rental_end: item.rental_end,
       })) || []
     };
 
