@@ -1,20 +1,23 @@
 "use client";
 import { Bike, CheckoutBike } from "@/utils/getBike";
-import { MouseEventHandler, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { LoadingButton } from "@/components/ui/LoadingSpinner";
+import AvailabilityCalendar, {
+  RentalSelection,
+} from "@/components/shop/AvailabilityCalendar";
+import { countDays, formatDate } from "@/app/lib/dates";
+import { itemSubtotal } from "@/app/lib/cart";
 
 function CartNotification({
   setNotifInfo,
-  bike,
+  item,
   subtotal,
-  quantity,
   numItems,
 }: {
   setNotifInfo: React.SetStateAction<any>;
-  bike: Bike;
+  item: CheckoutBike;
   subtotal: number;
-  quantity: number;
   numItems: number;
 }) {
   return (
@@ -29,7 +32,8 @@ function CartNotification({
       </div>
       <div className="flex flex-row justify-between">
         <div className="flex flex-row justify-self-start text-sm text-[hsl(var(--text-primary))]">
-          Subtotal: &nbsp;<div className="font-semibold"> CA${subtotal}</div>
+          Subtotal: &nbsp;
+          <div className="font-semibold"> CA${subtotal.toFixed(2)}</div>
         </div>
         <div className="flex flex-row justify-self-end text-sm text-[hsl(var(--text-primary))]">
           <div className="font-semibold">{numItems}</div>&nbsp;item
@@ -37,20 +41,25 @@ function CartNotification({
       </div>
       <div className="flex flex-row space-x-4">
         <img
-          src={String(bike.image)}
+          src={String(item.image)}
           className="w-1/3 border-2 border-[hsl(var(--border))] bg-[hsl(var(--background))] rounded-xl"
         />
         <div className="flex-col">
           <div className="text-sm text-[hsl(var(--text-primary))]">
-            {bike.name}
+            {item.name}
           </div>
           <div className="text-sm text-[hsl(var(--text-primary))]">
-            {bike.for_rent
-              ? `CA$${bike.rental_rate?.toFixed(2) || "0.00"} per hour`
-              : `CA$${bike.sell_price}`}
+            {item.orderType === "rent"
+              ? `CA$${(item.rental_rate ?? 0).toFixed(2)} per day`
+              : `CA$${item.sell_price}`}
           </div>
+          {item.rentalStart && item.rentalEnd && (
+            <div className="text-sm text-[hsl(var(--text-muted))]">
+              {formatDate(item.rentalStart)} – {formatDate(item.rentalEnd)}
+            </div>
+          )}
           <div className="text-sm text-[hsl(var(--text-muted))]">
-            Quantity: {quantity}
+            Quantity: {item.quantity}
           </div>
         </div>
       </div>
@@ -72,17 +81,36 @@ function CartNotification({
 }
 
 export default function CartAdd({ bike }: { bike: Bike }) {
+  const isRental = bike.for_rent;
   const [amount, setAmount] = useState<number>(1);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [selection, setSelection] = useState<RentalSelection>({
+    start: null,
+    end: null,
+    maxQuantity: 0,
+  });
   const [notifInfo, setNotifInfo] = useState<{
-    bike: Bike;
+    item: CheckoutBike;
     subtotal: number;
-    quantity: number;
     numItems: number;
   }>();
 
-  async function addToCart(e: React.MouseEvent<HTMLButtonElement>) {
-    if (amount <= 0 || amount > bike.amount_stocked || isLoading) return;
+  const datesChosen = selection.start !== null && selection.end !== null;
+  const maxAllowed = isRental ? selection.maxQuantity : bike.amount_stocked;
+  const canAdd =
+    amount > 0 && amount <= maxAllowed && (!isRental || datesChosen);
+  const days = datesChosen ? countDays(selection.start!, selection.end!) : 0;
+  const rentalTotal = (bike.rental_rate ?? 0) * days * amount;
+
+  function handleSelectionChange(next: RentalSelection) {
+    setSelection(next);
+    if (next.maxQuantity > 0 && amount > next.maxQuantity) {
+      setAmount(next.maxQuantity);
+    }
+  }
+
+  async function addToCart() {
+    if (!canAdd || isLoading) return;
 
     setIsLoading(true);
 
@@ -90,23 +118,28 @@ export default function CartAdd({ bike }: { bike: Bike }) {
       // Simulate API call delay to show loading state
       await new Promise((resolve) => setTimeout(resolve, 800));
 
-      var val = sessionStorage.getItem("cart");
-      var currentCart: CheckoutBike[] = [];
-      if (val) {
-        currentCart = JSON.parse(val);
+      const val = sessionStorage.getItem("cart");
+      const currentCart: CheckoutBike[] = val ? JSON.parse(val) : [];
+
+      const newItem: CheckoutBike = {
+        ...bike,
+        quantity: amount,
+        orderType: isRental ? "rent" : "buy",
+      };
+      if (isRental) {
+        newItem.rentalStart = selection.start!;
+        newItem.rentalEnd = selection.end!;
       }
-      var existingBike = currentCart.findIndex(
-        (b) => b.bike_id === bike.bike_id
+
+      const existingIndex = currentCart.findIndex(
+        (b) => b.bike_id === bike.bike_id && b.orderType === newItem.orderType
       );
-      if (existingBike != -1) {
-        currentCart[existingBike].quantity = amount;
+      if (existingIndex !== -1) {
+        currentCart[existingIndex] = newItem;
       } else {
-        currentCart.push({
-          ...bike,
-          quantity: amount,
-          orderType: bike.for_rent ? "rent" : "buy",
-        });
+        currentCart.push(newItem);
       }
+
       const cartString = JSON.stringify(currentCart);
       sessionStorage.setItem("cart", cartString);
 
@@ -118,13 +151,8 @@ export default function CartAdd({ bike }: { bike: Bike }) {
       );
 
       setNotifInfo({
-        bike: bike,
-        subtotal: currentCart.reduce(
-          (acc: number, cur: CheckoutBike) =>
-            acc + (cur.orderType == "rent" ? 0 : cur.sell_price * cur.quantity),
-          0
-        ),
-        quantity: amount,
+        item: newItem,
+        subtotal: currentCart.reduce((acc, cur) => acc + itemSubtotal(cur), 0),
         numItems: currentCart.length,
       });
     } catch (error) {
@@ -133,40 +161,69 @@ export default function CartAdd({ bike }: { bike: Bike }) {
       setIsLoading(false);
     }
   }
+
   return (
-    <div className="flex items-center gap-4 mb-6">
-      <input
-        id="select_amount"
-        type="number"
-        value={amount}
-        min={0}
-        max={bike.amount_stocked}
-        className="border border-[hsl(var(--border))] bg-[hsl(var(--surface))] p-2 w-16 text-center text-[hsl(var(--text-primary))] focus:ring-2 focus:ring-[hsl(var(--border-focus))] focus:border-[hsl(var(--border-focus))]"
-        onChange={(e) => setAmount(parseInt(e.currentTarget.value) || 0)}
-      />
-      {notifInfo ? (
-        <CartNotification
-          setNotifInfo={setNotifInfo}
-          bike={notifInfo.bike}
-          subtotal={notifInfo.subtotal}
-          quantity={notifInfo.quantity}
-          numItems={notifInfo.numItems}
-        />
-      ) : (
-        ""
+    <div className="space-y-4 mb-6">
+      {isRental && (
+        <div className="space-y-2">
+          <p className="font-semibold text-[hsl(var(--text-primary))]">
+            Choose your rental dates
+          </p>
+          <AvailabilityCalendar
+            bikeId={bike.bike_id}
+            onChange={handleSelectionChange}
+          />
+          {datesChosen ? (
+            <div className="text-sm text-[hsl(var(--text-secondary))] space-y-1">
+              <p>
+                {formatDate(selection.start!)} – {formatDate(selection.end!)} ·{" "}
+                {days} day{days > 1 ? "s" : ""}
+              </p>
+              <p>Up to {selection.maxQuantity} available for these dates</p>
+              <p className="font-semibold text-[hsl(var(--text-primary))]">
+                CA ${(bike.rental_rate ?? 0).toFixed(2)}/day × {days} day
+                {days > 1 ? "s" : ""} × {amount} = CA ${rentalTotal.toFixed(2)}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-[hsl(var(--text-muted))]">
+              {selection.start ? "Now pick your last day." : "Pick your first day."}
+            </p>
+          )}
+        </div>
       )}
-      <LoadingButton
-        isLoading={isLoading}
-        className={`px-6 py-2 rounded transition-colors ${
-          amount <= 0 || amount > bike.amount_stocked
-            ? "bg-[hsl(var(--surface-secondary))] text-[hsl(var(--text-muted))] cursor-not-allowed"
-            : "bg-[hsl(var(--btn-primary))] text-[hsl(var(--btn-primary-text))] hover:bg-[hsl(var(--btn-primary-hover))]"
-        }`}
-        onClick={addToCart}
-        disabled={amount <= 0 || amount > bike.amount_stocked}
-      >
-        {bike.for_rent ? "Rent Now" : "Add to Cart"}
-      </LoadingButton>
+
+      <div className="flex items-center gap-4">
+        <input
+          id="select_amount"
+          type="number"
+          value={amount}
+          min={0}
+          max={maxAllowed}
+          className="border border-[hsl(var(--border))] bg-[hsl(var(--surface))] p-2 w-16 text-center text-[hsl(var(--text-primary))] focus:ring-2 focus:ring-[hsl(var(--border-focus))] focus:border-[hsl(var(--border-focus))]"
+          onChange={(e) => setAmount(parseInt(e.currentTarget.value) || 0)}
+        />
+        {notifInfo && (
+          <CartNotification
+            setNotifInfo={setNotifInfo}
+            item={notifInfo.item}
+            subtotal={notifInfo.subtotal}
+            numItems={notifInfo.numItems}
+          />
+        )}
+        <LoadingButton
+          isLoading={isLoading}
+          className={`px-6 py-2 rounded transition-colors ${
+            !canAdd
+              ? "bg-[hsl(var(--surface-secondary))] text-[hsl(var(--text-muted))] cursor-not-allowed"
+              : "bg-[hsl(var(--btn-primary))] text-[hsl(var(--btn-primary-text))] hover:bg-[hsl(var(--btn-primary-hover))]"
+          }`}
+          onClick={addToCart}
+          disabled={!canAdd}
+        >
+          {isRental ? "Rent Now" : "Add to Cart"}
+        </LoadingButton>
+      </div>
     </div>
   );
 }

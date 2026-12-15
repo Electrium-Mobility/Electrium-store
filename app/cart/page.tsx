@@ -6,6 +6,11 @@ import Link from "next/link";
 import { FaAngleLeft } from "react-icons/fa";
 import { CheckoutBike } from "@/utils/getBike";
 import useSessionStorage from "@/utils/useSessionStorage";
+import { itemSubtotal } from "@/app/lib/cart";
+import { formatDate } from "@/app/lib/dates";
+
+const isSameItem = (a: CheckoutBike, b: CheckoutBike) =>
+  a.bike_id === b.bike_id && a.orderType === b.orderType;
 
 // Display products in shopping cart
 function Product({
@@ -14,22 +19,21 @@ function Product({
   handleDelete,
 }: {
   bike: CheckoutBike;
-  handleQuantityChange: (id: number, newQuantity: number) => void;
-  handleDelete: (id: number) => void;
+  handleQuantityChange: (item: CheckoutBike, newQuantity: number) => void;
+  handleDelete: (item: CheckoutBike) => void;
 }) {
+  const isRental = bike.orderType === "rent";
+
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newQuantity = parseInt(event.target.value, 10);
-    handleQuantityChange(bike.bike_id, newQuantity);
+    handleQuantityChange(bike, newQuantity);
   };
 
   const handleOnClick = () => {
-    handleDelete(bike.bike_id);
+    handleDelete(bike);
   };
 
-  const subtotal =
-    bike.orderType === "rent"
-      ? bike.rental_rate * bike.quantity
-      : bike.sell_price * bike.quantity;
+  const subtotal = itemSubtotal(bike);
 
   return (
     <div className="flex w-full md:w-[750px] bg-[hsl(var(--surface))] mb-8 p-6 rounded-2xl shadow-md items-center">
@@ -52,6 +56,11 @@ function Product({
           <p className="font-bold text-lg text-[hsl(var(--text-primary))] mb-1">
             {bike.name}
           </p>
+          {isRental && bike.rentalStart && bike.rentalEnd && (
+            <p className="text-sm text-[hsl(var(--text-secondary))]">
+              {formatDate(bike.rentalStart)} – {formatDate(bike.rentalEnd)}
+            </p>
+          )}
         </div>
         {/* Price */}
         <div className="min-w-[100px] text-[hsl(var(--text-primary))] text-center">
@@ -59,8 +68,8 @@ function Product({
             Price
           </p>
           <p>
-            {bike.orderType === "rent"
-              ? `CA $${bike.rental_rate.toFixed(2)}/hour`
+            {isRental
+              ? `CA $${(bike.rental_rate ?? 0).toFixed(2)}/day`
               : `CA $${bike.sell_price.toFixed(2)}`}
           </p>
         </div>
@@ -69,14 +78,26 @@ function Product({
           <p className="text-sm font-semibold mb-1 text-[hsl(var(--text-primary))]">
             Quantity
           </p>
-          <input
-            type="number"
-            value={bike.quantity}
-            min={1}
-            max={bike.amount_stocked}
-            className="border border-[hsl(var(--border))] rounded-lg p-2 w-16 text-center bg-[hsl(var(--surface))] text-[hsl(var(--text-primary))] focus:ring-2 focus:ring-[hsl(var(--border-focus))] focus:border-[hsl(var(--border-focus))]"
-            onChange={handleInputChange}
-          />
+          {isRental ? (
+            <div className="text-[hsl(var(--text-primary))]">
+              <p>{bike.quantity}</p>
+              <Link
+                href={`/products/${bike.bike_id}?rental=true`}
+                className="text-xs text-text-link underline"
+              >
+                Edit
+              </Link>
+            </div>
+          ) : (
+            <input
+              type="number"
+              value={bike.quantity}
+              min={1}
+              max={bike.amount_stocked}
+              className="border border-[hsl(var(--border))] rounded-lg p-2 w-16 text-center bg-[hsl(var(--surface))] text-[hsl(var(--text-primary))] focus:ring-2 focus:ring-[hsl(var(--border-focus))] focus:border-[hsl(var(--border-focus))]"
+              onChange={handleInputChange}
+            />
+          )}
         </div>
         {/* Subtotal */}
         <div className="min-w-[100px] text-center">
@@ -111,25 +132,12 @@ export default function ShoppingCartPage() {
     }
   }, [cartText]);
 
-  const subtotal = cart.reduce((sum, bike) => {
-    return (
-      sum +
-      (bike.orderType === "rent"
-        ? bike.rental_rate * bike.quantity
-        : bike.sell_price * bike.quantity)
-    );
-  }, 0);
+  const subtotal = cart.reduce((sum, bike) => sum + itemSubtotal(bike), 0);
 
   let shipping = 10; // Fixed shipping cost for now
   let total = subtotal + shipping;
 
-  const handleQuantityChange = (id: number, newQuantity: number) => {
-    const updatedCart = cart.map((item) => {
-      if (item.bike_id === id) {
-        return { ...item, quantity: newQuantity };
-      }
-      return item;
-    });
+  const saveCart = (updatedCart: CheckoutBike[]) => {
     setCart(updatedCart);
     sessionStorage.setItem("cart", JSON.stringify(updatedCart));
 
@@ -141,17 +149,16 @@ export default function ShoppingCartPage() {
     );
   };
 
-  const handleDelete = (id: number) => {
-    const updatedCart = cart.filter((item) => item.bike_id !== id);
-    setCart(updatedCart);
-    sessionStorage.setItem("cart", JSON.stringify(updatedCart));
-
-    // Dispatch custom event for same-window updates
-    window.dispatchEvent(
-      new CustomEvent("sessionStorageChange", {
-        detail: { key: "cart", value: JSON.stringify(updatedCart) },
-      })
+  const handleQuantityChange = (target: CheckoutBike, newQuantity: number) => {
+    saveCart(
+      cart.map((item) =>
+        isSameItem(item, target) ? { ...item, quantity: newQuantity } : item
+      )
     );
+  };
+
+  const handleDelete = (target: CheckoutBike) => {
+    saveCart(cart.filter((item) => !isSameItem(item, target)));
   };
 
   if (cart.length === 0) {
@@ -191,7 +198,7 @@ export default function ShoppingCartPage() {
           <div className="flex flex-col md:mr-10">
             {cart.map((bike) => (
               <Product
-                key={bike.bike_id}
+                key={`${bike.bike_id}-${bike.orderType}`}
                 bike={bike}
                 handleQuantityChange={handleQuantityChange}
                 handleDelete={handleDelete}

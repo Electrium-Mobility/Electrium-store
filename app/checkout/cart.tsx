@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckoutBike } from "@/utils/getBike";
 import useSessionStorage from "@/utils/useSessionStorage";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { formatDate } from "../lib/dates";
 
 function ProductDisplay({ params }: { params: { bike: CheckoutBike } }) {
   const bike = params.bike;
@@ -26,9 +27,14 @@ function ProductDisplay({ params }: { params: { bike: CheckoutBike } }) {
           </h2>
           <p className="font-bold text-[hsl(var(--text-primary))]">
             {bike.orderType == "rent"
-              ? `CA $${bike.rental_rate.toFixed(2)} per hour`
+              ? `CA $${bike.rental_rate.toFixed(2)} per day`
               : `CA $${bike.sell_price.toFixed(2)}`}
           </p>
+          {bike.rentalStart && bike.rentalEnd && (
+            <p className="text-sm text-[hsl(var(--text-secondary))]">
+              {formatDate(bike.rentalStart)} - {formatDate(bike.rentalEnd)}
+            </p>
+          )}
           <p className="text-[hsl(var(--text-secondary))] mb-6">
             Quantity: {bike.quantity}
           </p>

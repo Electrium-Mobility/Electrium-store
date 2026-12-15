@@ -16,6 +16,8 @@ export interface Bike {
 export interface CheckoutBike extends Bike {
     quantity: number;
     orderType: string;
+    rentalStart?: string;
+    rentalEnd?: string;
 }
 
 export async function getOneBike(productId: string) {
